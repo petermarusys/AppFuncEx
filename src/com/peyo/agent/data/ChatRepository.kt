@@ -37,10 +37,11 @@ interface ChatRepository {
     /** Creates a new thread. */
     suspend fun createThread(thread: ThreadEntity)
 
-    /** Updates the model of a thread. */
+    /** Updates the model of a thread, optionally clearing its stored interaction ID. */
     suspend fun updateThreadModel(
         threadId: String,
         llmModel: LlmModel,
+        clearInteractionId: Boolean = false,
     )
 
     /** Returns a flow of all threads. */
@@ -61,7 +62,7 @@ interface ChatRepository {
     /** Updates the latest interaction ID for a specific thread. */
     suspend fun updateLatestInteractionId(
         threadId: String,
-        interactionId: String,
+        interactionId: String?,
     )
 
     /** Returns a flow of the thread associated with a specific interaction ID. */

@@ -18,7 +18,9 @@ package com.peyo.agent.domain.chat
 import com.peyo.agent.data.ChatRepository
 import com.peyo.agent.data.LlmModel
 import com.peyo.agent.data.db.entities.ThreadEntity
+import com.peyo.agent.domain.LlmProviderFactory
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 import javax.inject.Inject
 
@@ -27,6 +29,7 @@ class ManageThreadsUseCase
     @Inject
     constructor(
         private val chatRepository: ChatRepository,
+        private val llmProviderFactory: LlmProviderFactory,
     ) {
         /** Returns a flow of all threads. */
         fun getThreads(): Flow<List<ThreadEntity>> {
@@ -52,12 +55,31 @@ class ManageThreadsUseCase
             return threadId
         }
 
-        /** Updates the model of a thread. */
+        /**
+         * Updates the model of a thread. When switching across LLM providers, clears the previous
+         * provider's cached interaction and resets `latestInteractionId` so provider-specific
+         * session IDs are never sent to a different provider.
+         */
         suspend fun updateThreadModel(
             threadId: String,
             llmModel: LlmModel,
         ) {
-            chatRepository.updateThreadModel(threadId, llmModel)
+            val existingThread = chatRepository.getThread(threadId).first()
+            val providerChanged =
+                existingThread != null &&
+                    existingThread.llmModel.providerName != llmModel.providerName
+            if (providerChanged) {
+                existingThread.latestInteractionId?.let { interactionId ->
+                    llmProviderFactory
+                        .getProvider(existingThread.llmModel.providerName)
+                        .clearInteraction(interactionId)
+                }
+            }
+            chatRepository.updateThreadModel(
+                threadId = threadId,
+                llmModel = llmModel,
+                clearInteractionId = providerChanged,
+            )
         }
 
         /** Deletes a thread and closes any [android.app.AppInteractionSession] cached for it. */
