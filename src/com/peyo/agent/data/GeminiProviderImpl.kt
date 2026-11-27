@@ -61,6 +61,7 @@ class GeminiProviderImpl
         private val toolConverter: GeminiToolConverter,
     ) : LlmProvider {
         override val defaultModelName: String = DEFAULT_MODEL_NAME
+        override val supportsImageGeneration: Boolean = true
 
         override suspend fun getAvailableModels(): List<LlmModel> {
             val response: HttpResponse =
@@ -180,8 +181,19 @@ class GeminiProviderImpl
                         put(KEY_TOOLS, JsonArray(convertedTools))
                     }
 
-                    if (previousInteractionId != null) {
-                        put(KEY_PREVIOUS_INTERACTION_ID, JsonPrimitive(previousInteractionId))
+                    val validPreviousInteractionId =
+                        previousInteractionId?.takeUnless { id ->
+                            LOCAL_UUID_REGEX.matches(id).also { isLocalUuid ->
+                                if (isLocalUuid) {
+                                    Log.w(
+                                        TAG,
+                                        "Ignoring non-Gemini previousInteractionId '$id'; starting fresh interaction.",
+                                    )
+                                }
+                            }
+                        }
+                    if (validPreviousInteractionId != null) {
+                        put(KEY_PREVIOUS_INTERACTION_ID, JsonPrimitive(validPreviousInteractionId))
                     }
                 }
 
@@ -424,5 +436,9 @@ class GeminiProviderImpl
 
             /** Names of Gemini 1 and 2 models, which don't accept images in function results. */
             private val PRE_GEMINI_3_MODEL_NAME = Regex("^gemini-[12][.-]")
+
+            /** Matches client-generated UUIDs used by local providers so they are never sent to Gemini. */
+            private val LOCAL_UUID_REGEX =
+                Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         }
     }

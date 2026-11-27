@@ -52,8 +52,13 @@ class RoomChatRepository
         override suspend fun updateThreadModel(
             threadId: String,
             llmModel: LlmModel,
+            clearInteractionId: Boolean,
         ) {
-            chatDao.updateThreadModel(threadId, llmModel)
+            if (clearInteractionId) {
+                chatDao.updateThreadModelAndClearInteraction(threadId, llmModel)
+            } else {
+                chatDao.updateThreadModel(threadId, llmModel)
+            }
         }
 
         override fun getThreads(): Flow<List<ThreadEntity>> {
@@ -78,7 +83,7 @@ class RoomChatRepository
 
         override suspend fun updateLatestInteractionId(
             threadId: String,
-            interactionId: String,
+            interactionId: String?,
         ) {
             chatDao.updateLatestInteractionId(threadId, interactionId)
         }

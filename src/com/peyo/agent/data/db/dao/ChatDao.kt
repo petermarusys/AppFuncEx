@@ -45,11 +45,17 @@ interface ChatDao {
     @Query("UPDATE threads SET latestInteractionId = :interactionId WHERE threadId = :threadId")
     suspend fun updateLatestInteractionId(
         threadId: String,
-        interactionId: String,
+        interactionId: String?,
     )
 
     @Query("UPDATE threads SET llmModel = :llmModel WHERE threadId = :threadId")
     suspend fun updateThreadModel(
+        threadId: String,
+        llmModel: LlmModel,
+    )
+
+    @Query("UPDATE threads SET llmModel = :llmModel, latestInteractionId = NULL WHERE threadId = :threadId")
+    suspend fun updateThreadModelAndClearInteraction(
         threadId: String,
         llmModel: LlmModel,
     )
